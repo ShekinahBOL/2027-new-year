@@ -164,38 +164,61 @@
   }
 
   // 小船離岸：鏡頭留在岸邊，船沿著水面金光往外划，越遠越小、越靠近海平線
+  // 吃水線在畫面上的位置用緩入緩出移動（起步不會猛衝），大小跟著與海平線的距離縮放
   function placeBoat() {
-    var H = el.stage.clientHeight;
-    var d = 1 + state.progress * 1.9;                 // 與鏡頭的距離（1 → 2.9）
-    var waterY = H * HORIZON + H * 0.42 / d;          // 船底吃水線的位置
-    el.boat.style.top = Math.round(waterY) + 'px';
-    el.boat.style.setProperty('--boat-scale', (1 / d).toFixed(3));
+    var H = el.stage.clientHeight, p = state.progress;
+    var e = p * p * (3 - 2 * p);
+    var below = H * (0.42 - 0.275 * e);               // 吃水線在海平線下方多遠
+    el.boat.style.top = Math.round(H * HORIZON + below) + 'px';
+    el.boat.style.setProperty('--boat-scale', (below / (H * 0.42)).toFixed(3));
   }
   window.addEventListener('resize', function () { if (state.screen === 'sail' || state.screen === 'fishing') placeBoat(); });
 
-  var oarPhase = 0;
-  function rowOars(step) {
-    oarPhase += step * 0.16;
-    var deg = Math.sin(oarPhase) * 14;
+  /*
+    划船的節奏：不管是點一下自動划，還是手指拖，小船都用同一個「一槳一槳」的速度前進。
+    每一槳約 1.6 秒：槳入水時往前推，收槳時慢慢滑行。手指拖得再快，船也不會超過這個速度。
+    自動划到水深之處約 5 秒。
+  */
+  var STROKE_SEC = 1.6;
+  var MAX_SPEED = REDUCED ? 0.6 : 0.3;                // 每秒最多前進的進度
+  var row = { id: 0, auto: false, target: 0, phase: 0, last: 0 };
+
+  function setOars(deg) {
     el.oarL.setAttribute('transform', 'rotate(' + deg + ' 24 72)');
     el.oarR.setAttribute('transform', 'rotate(' + -deg + ' 96 72)');
   }
 
-  var glideId = 0;
+  function rowLoop(ts) {
+    if (state.reached || state.screen !== 'sail') { row.id = 0; return; }
+    var dt = row.last ? Math.min((ts - row.last) / 1000, 0.05) : 0;
+    row.last = ts;
+    var goal = row.auto ? 1 : row.target;
+    if (goal > state.progress + 0.001) {
+      row.phase += dt * 6.283 / STROKE_SEC;
+      var push = 0.25 + 0.75 * Math.max(0, Math.sin(row.phase));   // 入水推進、收槳滑行
+      setProgress(Math.min(goal, state.progress + MAX_SPEED * push * dt));
+      setOars(Math.sin(row.phase) * 16);
+      if (state.progress >= DEEP_AT) { reachDeep(); row.id = 0; return; }
+    } else if (!state.dragging) {
+      el.oarL.removeAttribute('transform'); el.oarR.removeAttribute('transform');
+      row.id = 0; return;
+    }
+    row.id = requestAnimationFrame(rowLoop);
+  }
+  function startRowing() {
+    if (!row.id) { row.last = 0; row.id = requestAnimationFrame(rowLoop); }
+  }
+  function stopRowing() { cancelAnimationFrame(row.id); row.id = 0; row.auto = false; }
+
   function glide() {
     if (state.reached) return;
-    cancelAnimationFrame(glideId);
-    (function step() {
-      if (state.reached) return;
-      rowOars(3);
-      setProgress(state.progress + (REDUCED ? 0.08 : 0.026));
-      if (state.progress >= DEEP_AT) reachDeep();
-      else glideId = requestAnimationFrame(step);
-    })();
+    row.auto = true;
+    el.hintText.textContent = '划向水深之處⋯';
+    startRowing();
   }
 
   function openSail() {
-    cancelAnimationFrame(glideId);
+    stopRowing(); row.target = 0; row.phase = 0;
     state.reached = false; state.dragging = false;
     el.dawn.classList.remove('is-on');
     el.hint.style.opacity = '1';
@@ -211,7 +234,7 @@
   function reachDeep() {
     if (state.reached) return;
     state.reached = true; state.dragging = false; Ocean.scene.dragging = false;
-    cancelAnimationFrame(glideId);
+    stopRowing();
     setProgress(1);
     el.hint.style.opacity = '0';
 
@@ -239,30 +262,29 @@
     }).catch(function () {
       state.reached = false;
       el.hint.style.opacity = '1';
-      setProgress(0.6);
+      setProgress(0.6); row.target = 0.6;
       toast('網路不太穩，請再划一次');
     });
   }
 
   function dragBegin(y) {
     if (state.screen !== 'sail' || state.reached) return;
-    cancelAnimationFrame(glideId);
     state.dragging = true; Ocean.scene.dragging = true;
-    state.startY = y; state.startProgress = state.progress; state.moved = 0;
+    state.startY = y; state.startProgress = Math.max(state.progress, row.target); state.moved = 0;
+    row.target = state.startProgress;
   }
   function dragMove(y) {
     if (!state.dragging || state.reached) return;
     var dy = state.startY - y;
     state.moved = Math.max(state.moved, Math.abs(dy));
-    var span = Math.max(el.stage.clientHeight * 0.46, 220);
-    rowOars(Math.abs(dy) * 0.14 + 1.5);
-    setProgress(state.startProgress + dy / span);
-    if (state.progress >= DEEP_AT) reachDeep();
+    var span = Math.max(el.stage.clientHeight * 0.55, 260);
+    // 手指只決定「要划到哪」，小船照划槳的節奏慢慢跟上
+    row.target = Math.max(row.target, Math.min(1, state.startProgress + dy / span));
+    if (row.target > state.progress) startRowing();
   }
   function dragEnd() {
     if (!state.dragging) return;
     state.dragging = false; Ocean.scene.dragging = false;
-    el.oarL.removeAttribute('transform'); el.oarR.removeAttribute('transform');
     if (state.reached) return;
     if (state.moved < 8) glide();                     // 只是點一下：自動划過去
     else if (state.progress > 0.1) el.hintText.textContent = '繼續往前划，就快到水深之處了';

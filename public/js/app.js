@@ -177,10 +177,10 @@
   /*
     划船的節奏：不管是點一下自動划，還是手指拖，小船都用同一個「一槳一槳」的速度前進。
     每一槳約 1.6 秒：槳入水時往前推，收槳時慢慢滑行。手指拖得再快，船也不會超過這個速度。
-    自動划到水深之處約 3.5 秒。
+    自動划到水深之處約 3 秒。
   */
   var STROKE_SEC = 1.6;
-  var MAX_SPEED = REDUCED ? 0.6 : 0.465;               // 每秒最多前進的進度
+  var MAX_SPEED = REDUCED ? 0.6 : 0.55;               // 每秒最多前進的進度
   var row = { id: 0, auto: false, target: 0, phase: 0, last: 0 };
 
   function setOars(deg) {

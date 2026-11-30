@@ -19,10 +19,6 @@
       <a class="console__link" href="/" target="_blank" rel="noopener">打開前台</a>
     </header>
 
-    <div class="alert alert--test" id="testAlert" hidden>
-      <strong>測試模式開啟中</strong>
-      所有人每次都會重新抽、結果不保存。正式開始前請記得關閉。
-    </div>
 
     <p class="load-error" id="loadError" hidden></p>
 
@@ -36,7 +32,7 @@
           <span class="switch__knob"></span>
         </button>
       </div>
-      <p class="hint">按下後約 30～60 秒內，所有人的畫面才會跟著更新。已經抽過的人，前台關閉時仍看得到自己的經文。</p>
+      <p class="hint">按下後約 30～60 秒內，所有人的畫面才會跟著更新。關閉時所有人都會看到下方文字。</p>
     </section>
 
     <section class="panel" aria-labelledby="msgHeading">
@@ -48,18 +44,6 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="testHeading">
-      <div class="panel__row">
-        <div>
-          <h2 id="testHeading">測試模式（可重複抽）</h2>
-          <p class="state" id="testState">讀取中⋯</p>
-        </div>
-        <button class="switch switch--danger" id="testSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="testHeading" disabled>
-          <span class="switch__knob"></span>
-        </button>
-      </div>
-      <p class="hint">彩排用。開啟時前台角落會顯示「測試模式」，每次都重新抽，抽到的結果不會保存；關閉後，每台裝置的下一次抽取才算正式結果。</p>
-    </section>
 
     <footer class="console__foot" id="meta">尚未讀取設定</footer>
   </main>

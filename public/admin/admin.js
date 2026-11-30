@@ -3,7 +3,6 @@
   var $ = function (id) { return document.getElementById(id); };
   var el = {
     openSwitch: $('openSwitch'), openState: $('openState'),
-    testSwitch: $('testSwitch'), testState: $('testState'), testAlert: $('testAlert'),
     msg: $('closedMessage'), saveMsg: $('saveMessage'), counter: $('msgCounter'),
     meta: $('meta'), loadError: $('loadError'), toast: $('toast')
   };
@@ -28,18 +27,13 @@
     current = data.settings;
     var s = current;
     el.openSwitch.setAttribute('aria-checked', String(s.open));
-    el.openState.textContent = s.open ? '開放中：大家可以領受經文' : '已關閉：沒抽過的人會看到下方文字';
+    el.openState.textContent = s.open ? '開放中：大家可以領受經文' : '已關閉：大家會看到下方文字';
     el.openState.className = 'state' + (s.open ? ' is-on' : '');
-
-    el.testSwitch.setAttribute('aria-checked', String(s.testMode));
-    el.testState.textContent = s.testMode ? '開啟中：每次都重新抽' : '關閉：一台裝置只抽一次';
-    el.testState.className = 'state' + (s.testMode ? ' is-danger' : '');
-    el.testAlert.hidden = !s.testMode;
 
     if (document.activeElement !== el.msg) el.msg.value = s.closedMessage || '';
     updateCounter();
 
-    [el.openSwitch, el.testSwitch, el.msg].forEach(function (x) { x.disabled = false; });
+    [el.openSwitch, el.msg].forEach(function (x) { x.disabled = false; });
     el.saveMsg.disabled = el.msg.value.trim() === (s.closedMessage || '');
 
     var when = s.updatedAt ? new Date(s.updatedAt).toLocaleString('zh-TW', { hour12: false }) : '尚未修改過';
@@ -64,11 +58,6 @@
     save({ open: next }, next ? '已開放前台，約 30～60 秒內生效' : '已關閉前台，約 30～60 秒內生效', el.openSwitch);
   });
 
-  el.testSwitch.addEventListener('click', function () {
-    var next = !current.testMode;
-    save({ testMode: next }, next ? '測試模式已開啟' : '測試模式已關閉，之後的抽取都會保存', el.testSwitch);
-  });
-
   el.msg.addEventListener('input', function () {
     updateCounter();
     el.saveMsg.disabled = !current || el.msg.value.trim() === (current.closedMessage || '');
@@ -90,6 +79,6 @@
   api('GET').then(render).catch(function (err) {
     el.loadError.hidden = false;
     el.loadError.textContent = '讀不到設定：' + err.message;
-    el.openState.textContent = el.testState.textContent = '無法讀取';
+    el.openState.textContent = '無法讀取';
   });
 })();

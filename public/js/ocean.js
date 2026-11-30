@@ -1,9 +1,12 @@
 /*
-  夜海畫布：海浪、上升的微光氣泡、航跡、魚群、下網與金光。
+  夜海畫布：從岸邊望出去的海平線。上方是星空與破曉金光，下方是由遠而近變深的海，
+  水面一條金色光路從海平線延伸過來；小船沿著光路往外划，在水深之處撒網。
   app.js 透過 Ocean.scene 告訴畫布目前在哪一幕、航行進度、下網經過的秒數。
 */
 (function () {
   'use strict';
+
+  var HORIZON = 0.36;   // 海平線在畫面高度的位置（與 app.js、app.css 一致）
 
   var scene = {
     screen: 'cover',   // cover | sail | fishing | result | closed
@@ -13,9 +16,10 @@
     boatEl: null
   };
 
-  var stage, canvas, ctx, W = 390, H = 844, dpr = 1;
-  var bubbles = [], wakes = [], fish = [], sparks = [];
+  var stage, canvas, ctx, W = 390, H = 844, dpr = 1, HY = 304;
+  var stars = [], glints = [], waves = [], wakes = [], fish = [], sparks = [];
   var colors = null, reduced = false;
+  var lastProgress = 0, surge = 0;
 
   function cssVar(name, fallback) {
     var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -39,32 +43,48 @@
     return 'rgb(' + r + ',' + g + ',' + bl + ')';
   }
 
+  // 固定種子，讓星星與波光每次位置相同、不會閃爍跳動
+  function seeded(seed) {
+    return function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  }
+
   function resize() {
     var r = stage.getBoundingClientRect();
-    W = r.width || 390; H = r.height || 844;
+    W = r.width || 390; H = r.height || 844; HY = H * HORIZON;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    bubbles.length = 0;
-    for (var i = 0; i < 42; i++) {
-      bubbles.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2.4 + 0.9,
-        vy: Math.random() * 0.4 + 0.18, phase: Math.random() * 6.28, freq: Math.random() * 0.025 + 0.01 });
+
+    var rnd = seeded(11);
+    stars.length = 0;
+    for (var i = 0; i < 34; i++) {
+      stars.push({ x: rnd() * W, y: H * 0.03 + rnd() * (HY - H * 0.09), r: rnd() * 1.1 + 0.4,
+        phase: rnd() * 6.28, speed: 0.6 + rnd() * 1.4 });
     }
+    // 光路上的波光：z 是離海平線的遠近（0 遠 → 1 近）
+    glints.length = 0;
+    for (var g = 0; g < 70; g++) {
+      var z = Math.pow(rnd(), 0.8);
+      glints.push({ z: z, u: (rnd() - 0.5) * 2, len: 0.4 + rnd() * 0.8, phase: rnd() * 6.28, speed: 1.2 + rnd() * 2.2 });
+    }
+    waves.length = 0;
+    for (var w = 0; w < 9; w++) waves.push({ z: w / 9, seed: rnd() * 6.28 });
   }
 
   function resetFish() {
     fish.length = 0;
-    for (var i = 0; i < 16; i++) {
-      fish.push({ angle: (Math.PI * 2 * i) / 16 + Math.random() * 0.35, dist: 95 + Math.random() * 115,
-        size: 7 + Math.random() * 4.5, speed: 0.016 + Math.random() * 0.014, wobble: Math.random() * 6.28 });
+    for (var i = 0; i < 14; i++) {
+      fish.push({ angle: (Math.PI * 2 * i) / 14 + Math.random() * 0.4, dist: 120 + Math.random() * 110,
+        size: 7 + Math.random() * 4, speed: 0.012 + Math.random() * 0.01, wobble: Math.random() * 6.28 });
     }
   }
 
+  // 金色火花：輕輕散開後往下落回水面，不往上噴
   function spark(x, y, n) {
     for (var i = 0; i < n; i++) {
-      sparks.push({ x: x + (Math.random() - 0.5) * 44, y: y + (Math.random() - 0.5) * 44,
-        vx: (Math.random() - 0.5) * 2.2, vy: (Math.random() - 0.85) * 2.6,
-        r: Math.random() * 2.4 + 1.1, a: 1, decay: 0.016 + Math.random() * 0.018 });
+      sparks.push({ x: x + (Math.random() - 0.5) * 50, y: y + (Math.random() - 0.5) * 16,
+        vx: (Math.random() - 0.5) * 1.6, vy: -Math.random() * 1.2,
+        r: Math.random() * 1.8 + 0.8, a: 0.9, decay: 0.018 + Math.random() * 0.02 });
     }
   }
 
@@ -86,33 +106,28 @@
     ctx.restore();
   }
 
-  // 圓形撒網：菱形網目、網緣鉛墜
+  // 撒網：在水面上張開的圓網，因為是斜看水面，壓扁成橢圓
   function drawNet(cx, cy, r, alpha, spin) {
     if (r < 4) return;
     ctx.save();
-    ctx.translate(cx, cy); ctx.rotate(spin); ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy); ctx.scale(1, 0.3); ctx.rotate(spin); ctx.globalAlpha = alpha;
     ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.save(); ctx.clip();
     var g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    g.addColorStop(0, 'rgba(244,208,63,.10)'); g.addColorStop(1, 'rgba(244,208,63,.02)');
+    g.addColorStop(0, 'rgba(244,208,63,.14)'); g.addColorStop(1, 'rgba(244,208,63,.03)');
     ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2);
-    ctx.strokeStyle = 'rgba(252,243,207,.55)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(252,243,207,.5)'; ctx.lineWidth = 1.6;
     ctx.beginPath();
-    for (var k = -r * 2; k <= r * 2; k += 15) {
+    for (var k = -r * 2; k <= r * 2; k += 16) {
       ctx.moveTo(k - r, -r); ctx.lineTo(k + r, r);
       ctx.moveTo(k + r, -r); ctx.lineTo(k - r, r);
     }
     ctx.stroke(); ctx.restore();
-    ctx.strokeStyle = 'rgba(244,208,63,.9)'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (var s = 0; s <= 60; s++) {
-      var a = (s / 60) * 6.283, rr = r + Math.sin(a * 8 + spin * 5) * 2.4;
-      if (s === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-    }
-    ctx.stroke();
+    ctx.strokeStyle = 'rgba(244,208,63,.9)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke();
     ctx.fillStyle = colors.gold;
     for (var w = 0; w < 20; w++) {
       var b = (w / 20) * 6.283;
-      ctx.beginPath(); ctx.arc(Math.cos(b) * r, Math.sin(b) * r, 2.6, 0, 6.283); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(Math.cos(b) * r, Math.sin(b) * r, 2.6, 7, 0, 0, 6.283); ctx.fill();
     }
     ctx.restore();
   }
@@ -121,9 +136,120 @@
   var callbacks = { onFlash: null, onReveal: null };
   var flashed = false, revealed = false;
 
-  function boatCenter() {
+  // 船底吃水線的中心與縮放比例
+  function boatAnchor() {
     var br = scene.boatEl.getBoundingClientRect(), sr = stage.getBoundingClientRect();
-    return { x: br.left - sr.left + br.width / 2, y: br.top - sr.top + br.height / 2 };
+    return { x: br.left - sr.left + br.width / 2, y: br.top - sr.top + br.height * 0.9, s: Math.max(br.width / 120, 0.2) };
+  }
+
+  // 海上的透視：z 由 0（海平線）到 1（腳邊），回傳畫面上的 y
+  function seaY(z) { return HY + (H - HY) * Math.pow(z, 2.1); }
+
+  function drawSky(p, sec) {
+    var sky = ctx.createLinearGradient(0, 0, 0, HY);
+    sky.addColorStop(0, '#020914');
+    sky.addColorStop(0.65, mix(colors.topA, colors.topB, p * 0.6));
+    sky.addColorStop(1, mix(colors.midA, colors.midB, p * 0.4));
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, HY + 1);
+
+    stars.forEach(function (s) {
+      var tw = reduced ? 0.7 : 0.45 + Math.sin(sec * s.speed + s.phase) * 0.35;
+      ctx.fillStyle = 'rgba(252,243,207,' + (tw * (1 - p * 0.35)) + ')';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+    });
+  }
+
+  function drawSea(p) {
+    var sea = ctx.createLinearGradient(0, HY, 0, H);
+    sea.addColorStop(0, mix(colors.botA, colors.botB, p));
+    sea.addColorStop(0.35, mix(colors.midA, colors.midB, p));
+    sea.addColorStop(1, mix(colors.topA, colors.topB, p));
+    ctx.fillStyle = sea; ctx.fillRect(0, HY, W, H - HY);
+  }
+
+  // 破曉金光：落在海平線正中，越往深處越亮
+  function drawDawn(p, k) {
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = k;
+    var dawn = ctx.createRadialGradient(W / 2, HY, 4, W / 2, HY, W * 0.9);
+    dawn.addColorStop(0, 'rgba(244,208,63,' + (0.34 + p * 0.26) + ')');
+    dawn.addColorStop(0.35, 'rgba(244,208,63,' + (0.1 + p * 0.1) + ')');
+    dawn.addColorStop(1, 'rgba(244,208,63,0)');
+    ctx.fillStyle = dawn; ctx.fillRect(0, 0, W, H);
+    var line = ctx.createLinearGradient(W * 0.1, 0, W * 0.9, 0);
+    line.addColorStop(0, 'rgba(252,243,207,0)');
+    line.addColorStop(0.5, 'rgba(252,243,207,' + (0.55 + p * 0.35) + ')');
+    line.addColorStop(1, 'rgba(252,243,207,0)');
+    ctx.fillStyle = line; ctx.fillRect(W * 0.1, HY - 0.75, W * 0.8, 1.5);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // 水面金光路：從海平線往鏡頭展開，上面是一閃一閃的波光
+  function drawLightPath(p, sec) {
+    ctx.globalCompositeOperation = 'screen';
+    var spread = W * 0.62;
+    var path = ctx.createLinearGradient(0, HY, 0, H);
+    path.addColorStop(0, 'rgba(249,224,118,' + (0.3 + p * 0.15) + ')');
+    path.addColorStop(1, 'rgba(244,208,63,0)');
+    ctx.fillStyle = path;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 10, HY); ctx.lineTo(W / 2 + 10, HY);
+    ctx.lineTo(W / 2 + spread / 2, H); ctx.lineTo(W / 2 - spread / 2, H); ctx.closePath();
+    ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1;
+
+    glints.forEach(function (g) {
+      var z = (g.z + (reduced ? 0 : sec * 0.012 + surge * 0.04)) % 1;
+      var y = seaY(z), half = 10 + spread / 2 * z;
+      var x = W / 2 + g.u * half * (0.35 + 0.65 * Math.abs(g.u));
+      var a = reduced ? 0.5 : Math.max(0, Math.sin(sec * g.speed + g.phase));
+      a *= (0.35 + 0.65 * (1 - Math.abs(g.u))) * (0.55 + p * 0.35);
+      if (a < 0.04) return;
+      var len = (3 + 26 * z) * g.len;
+      ctx.strokeStyle = 'rgba(255,236,160,' + a + ')';
+      ctx.lineWidth = 0.8 + z * 1.6;
+      ctx.beginPath(); ctx.moveTo(x - len / 2, y); ctx.lineTo(x + len / 2, y); ctx.stroke();
+    });
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // 海浪：遠處細密、近處寬，往鏡頭方向慢慢推過來；划船時推得快一點
+  function drawWaves(p, sec, dt) {
+    waves.forEach(function (w) {
+      if (!reduced) w.z = (w.z + dt * (0.03 + surge * 0.5)) % 1;
+      var y0 = seaY(w.z), amp = 1 + w.z * 7;
+      ctx.strokeStyle = 'rgba(148,204,240,' + (0.05 + w.z * 0.1) + ')';
+      ctx.lineWidth = 0.6 + w.z * 1.4;
+      ctx.beginPath();
+      for (var x = 0; x <= W; x += 12) {
+        var off = Math.sin(x * (0.05 - w.z * 0.035) + sec * 1.2 + w.seed) * amp;
+        if (x === 0) ctx.moveTo(x, y0 + off); else ctx.lineTo(x, y0 + off);
+      }
+      ctx.stroke();
+    });
+  }
+
+  // 岸邊：左下角一小段暗色岬角，三盞港口燈火，倒影拉長在水面上；只在划船時出現
+  function drawShore(alpha, sec) {
+    if (alpha <= 0) return;
+    ctx.save(); ctx.globalAlpha = alpha;
+    var top = H * 0.935;
+    ctx.fillStyle = '#020914';
+    ctx.beginPath();
+    ctx.moveTo(0, top - 6);
+    ctx.quadraticCurveTo(W * 0.1, top - 10, W * 0.2, top + 4);
+    ctx.quadraticCurveTo(W * 0.25, top + 14, W * 0.27, H);
+    ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    [[0.05, -9], [0.11, -8], [0.17, -2]].forEach(function (l, i) {
+      var x = W * l[0], y = top + l[1];
+      var flick = reduced ? 1 : 0.85 + Math.sin(sec * 2.3 + i * 1.7) * 0.15;
+      var g = ctx.createRadialGradient(x, y, 0, x, y, 16);
+      g.addColorStop(0, 'rgba(255,214,140,' + 0.5 * flick + ')'); g.addColorStop(1, 'rgba(255,214,140,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 16, 0, 6.283); ctx.fill();
+      ctx.fillStyle = 'rgba(255,236,190,' + flick + ')';
+      ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 6.283); ctx.fill();
+    });
+    ctx.restore();
   }
 
   function tick(ts) {
@@ -131,99 +257,82 @@
     var dt = Math.min((ts - prevTs) / 1000, 0.05);
     prevTs = ts;
     var sec = ts * 0.001;
-    var p = scene.screen === 'sail' || scene.screen === 'fishing' ? scene.progress : (scene.screen === 'result' ? 1 : 0.2);
+    var onWater = scene.screen === 'sail' || scene.screen === 'fishing';
+    var p = onWater ? scene.progress : (scene.screen === 'result' ? 1 : 0);
 
-    var grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, mix(colors.topA, colors.topB, p));
-    grad.addColorStop(0.55, mix(colors.midA, colors.midB, p));
-    grad.addColorStop(1, mix(colors.botA, colors.botB, p));
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    // 划得越快，海浪與波光往鏡頭推得越快
+    var dp = Math.max(0, scene.progress - lastProgress);
+    lastProgress = scene.progress;
+    surge += ((dt > 0 ? Math.min(dp / dt, 1) : 0) - surge) * 0.08;
 
-    // 破曉微光
-    var dawn = ctx.createRadialGradient(W * 0.5, H * 0.14, 10, W * 0.5, H * 0.14, W * 0.75);
-    dawn.addColorStop(0, 'rgba(244,208,63,' + (0.13 + p * 0.12) + ')');
-    dawn.addColorStop(1, 'rgba(244,208,63,0)');
-    // 用「變亮」疊加，金光不會和深藍混成橄欖色
-    ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = dawn; ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'source-over';
+    drawSky(p, sec);
+    drawSea(p);
+    drawDawn(p, onWater || scene.screen === 'result' ? 1 : 0.55);
+    drawLightPath(p, sec);
+    drawWaves(p, sec, dt);
+    drawShore(onWater ? 0.9 - scene.progress * 0.4 : 0, sec);
 
-    // 海浪
-    ctx.lineWidth = 1.5;
-    for (var i = 0; i < 7; i++) {
-      var wy = (sec * 26 + i * (H / 7)) % H;
-      ctx.strokeStyle = 'rgba(148,204,240,' + (0.065 + p * 0.045) + ')';
-      ctx.beginPath();
-      for (var x = 0; x <= W; x += 16) {
-        var off = Math.sin(x * 0.02 + sec * 1.7 + i) * 7;
-        if (x === 0) ctx.moveTo(x, wy + off); else ctx.lineTo(x, wy + off);
+    var bc = onWater ? boatAnchor() : { x: W / 2, y: H * 0.52, s: 0.4 };
+
+    // 航跡：從船尾往兩側斜斜散開的 V 字水紋（往鏡頭方向漂）
+    if (scene.screen === 'sail' && Math.random() < (scene.dragging || surge > 0.05 ? 0.55 : 0.1)) {
+      for (var side = -1; side <= 1; side += 2) {
+        wakes.push({ x: bc.x + side * 30 * bc.s, y: bc.y + 1, vx: side * (0.35 + Math.random() * 0.2), vy: 0.28,
+          len: 10 * bc.s + 4, a: 0.42 });
       }
-      ctx.stroke();
     }
-
-    // 氣泡
-    ctx.lineWidth = 1;
-    bubbles.forEach(function (b) {
-      b.phase += b.freq; b.y -= b.vy;
-      if (b.y < -12) { b.y = H + 12; b.x = Math.random() * W; }
-      var pulse = (Math.sin(b.phase) + 1) * 0.5;
-      ctx.strokeStyle = 'rgba(185,224,248,' + (0.16 + pulse * 0.32) + ')';
-      ctx.beginPath(); ctx.arc(b.x + Math.sin(b.phase) * 4, b.y, b.r * (0.85 + pulse * 0.25), 0, 6.283); ctx.stroke();
-    });
-
-    var showBoat = scene.screen === 'sail' || scene.screen === 'fishing';
-    var bc = showBoat ? boatCenter() : { x: W / 2, y: H * 0.3 };
-
-    // 航跡
-    if (scene.screen === 'sail' && Math.random() < (scene.dragging ? 0.22 : 0.06)) {
-      wakes.push({ x: bc.x + (Math.random() - 0.5) * 14, y: bc.y + 46, rx: 8, ry: 4, a: scene.dragging ? 0.38 : 0.24 });
-    }
+    ctx.lineCap = 'round';
     for (var w = wakes.length - 1; w >= 0; w--) {
       var wk = wakes[w];
-      wk.rx += 1.4; wk.ry += 0.67; wk.y += 0.6; wk.a -= 0.009;
+      wk.x += wk.vx; wk.y += wk.vy; wk.len += 0.12; wk.a -= 0.006;
       if (wk.a <= 0) { wakes.splice(w, 1); continue; }
-      ctx.strokeStyle = 'rgba(214,234,248,' + wk.a + ')'; ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.ellipse(wk.x, wk.y, wk.rx, wk.ry, 0, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = 'rgba(214,234,248,' + wk.a + ')'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(wk.x - wk.len / 2, wk.y); ctx.lineTo(wk.x + wk.len / 2, wk.y); ctx.stroke();
     }
+    ctx.lineCap = 'butt';
 
-    // 魚群：越深越多光
+    // 魚群：在船四周的水裡發光，越深越亮
     if ((scene.screen === 'sail' && scene.progress > 0.3) || scene.screen === 'fishing') {
       var t = scene.fishingT;
-      var alpha = scene.screen === 'fishing' ? 0.95 : Math.min((scene.progress - 0.3) / 0.5, 0.85);
+      var alpha = scene.screen === 'fishing' ? 0.95 : Math.min((scene.progress - 0.3) / 0.5, 0.8);
       fish.forEach(function (f) {
         f.wobble += 0.08;
-        if (scene.screen === 'fishing' && t > 0.7) { f.dist = Math.max(14, f.dist - 80 * dt); f.angle += f.speed * 2.6; }
+        if (scene.screen === 'fishing' && t > 0.7) { f.dist = Math.max(16, f.dist - 90 * dt); f.angle += f.speed * 2.4; }
         else f.angle += f.speed;
-        var fx = bc.x + Math.cos(f.angle) * f.dist, fy = bc.y + Math.sin(f.angle) * f.dist * 0.78;
+        var fx = bc.x + Math.cos(f.angle) * f.dist * bc.s * 1.6;
+        var fy = bc.y + 6 * bc.s + Math.sin(f.angle) * f.dist * bc.s * 0.42;
         var fade = scene.screen === 'fishing' && t > 1.6 ? Math.max(0, 1 - (t - 1.6) / 0.3) : 1;
-        glowFish(fx, fy, f.angle + Math.PI / 2 + Math.sin(f.wobble) * 0.25, f.size, alpha * fade);
+        var dir = Math.atan2(Math.cos(f.angle) * 0.42, -Math.sin(f.angle) * 1.6);
+        glowFish(fx, fy, dir + Math.sin(f.wobble) * 0.2, f.size * (0.55 + bc.s * 0.7), alpha * fade * 0.9);
       });
     }
 
-    // 下網（約 2.4 秒）：撒網 → 魚入網 → 收網 → 大魚躍起 → 金光
+    // 下網（約 2.4 秒）：撒網 → 魚入網 → 收網 → 大魚躍出水面 → 金光
     if (scene.screen === 'fishing') {
       var ft = scene.fishingT = scene.fishingT + dt;
-      var R = Math.min(W * 0.34, 130), netR;
+      var R = Math.min(W * 0.4, 150), netR;
       if (ft < 0.7) netR = R * (1 - Math.pow(1 - ft / 0.7, 3));
       else if (ft < 1.5) netR = R + Math.sin(ft * 10) * 3;
-      else netR = Math.max(16, R - (ft - 1.5) * 190);
-      // 抵達水深之處：水面上盪開兩圈金色漣漪
+      else netR = Math.max(16, R - (ft - 1.5) * 220);
       if (!reduced && ft < 1.1) {
         for (var rp = 0; rp < 2; rp++) {
           var rt = (ft - rp * 0.22) / 0.85;
           if (rt <= 0 || rt >= 1) continue;
+          var rr = 40 + rt * W * 0.5;
           ctx.strokeStyle = 'rgba(252,243,207,' + (0.7 * (1 - rt)) + ')';
           ctx.lineWidth = 2 * (1 - rt) + 0.6;
-          ctx.beginPath(); ctx.ellipse(bc.x, bc.y + 10, 40 + rt * W * 0.42, (40 + rt * W * 0.42) * 0.42, 0, 0, 6.283); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(bc.x, bc.y, rr, rr * 0.22, 0, 0, 6.283); ctx.stroke();
         }
       }
-      drawNet(bc.x, bc.y, netR, ft < 1.9 ? 1 : Math.max(0, 1 - (ft - 1.9) / 0.3), ft * 0.3);
-      if (ft > 0.7 && ft < 1.5 && Math.random() < 0.55) spark(bc.x, bc.y, 2);
+      drawNet(bc.x, bc.y + 4, netR, ft < 1.9 ? 1 : Math.max(0, 1 - (ft - 1.9) / 0.3), ft * 0.3);
+      if (ft > 0.7 && ft < 1.5 && Math.random() < 0.5) spark(bc.x, bc.y, 1);
       if (ft >= 1.5) {
         var leap = Math.min((ft - 1.5) / 0.6, 1);
-        var ly = bc.y - Math.sin(leap * Math.PI) * 120;
-        glowFish(bc.x, ly, -Math.PI / 2, 18 + leap * 14, 1);
-        spark(bc.x, ly, 3);
+        var hop = 26 + bc.s * 30, span = 90 * (0.6 + bc.s);
+        var lx = bc.x + span * (leap - 0.5) + 30, ly = bc.y + 6 - Math.sin(leap * Math.PI) * hop;
+        var ang = Math.atan2(-Math.cos(leap * Math.PI) * Math.PI * hop, span);
+        glowFish(lx, ly, ang, 11 + Math.sin(leap * Math.PI) * 4, 1);
+        if (leap > 0.85 && leap < 1) spark(lx, bc.y, 2);
       }
       if (ft >= 1.95 && !flashed) { flashed = true; if (callbacks.onFlash) callbacks.onFlash(); }
       if (ft >= 2.3 && !revealed) { revealed = true; if (callbacks.onReveal) callbacks.onReveal(); }
@@ -231,7 +340,7 @@
 
     for (var s = sparks.length - 1; s >= 0; s--) {
       var sp = sparks[s];
-      sp.x += sp.vx; sp.y += sp.vy; sp.a -= sp.decay;
+      sp.vy += 0.06; sp.x += sp.vx; sp.y += sp.vy; sp.a -= sp.decay;
       if (sp.a <= 0) { sparks.splice(s, 1); continue; }
       ctx.globalAlpha = sp.a; ctx.fillStyle = colors.gold;
       ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, 6.283); ctx.fill();

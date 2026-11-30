@@ -96,7 +96,6 @@ textarea::placeholder { color: var(--text-muted); }
 
 .alert { padding: 14px 16px; border-radius: 12px; font-size: 15px; line-height: 1.6; }
 .alert strong { display: block; font-size: 16px; }
-.alert--test { background: #ffd9d4; color: #7a1408; }
 
 .load-error { padding: 12px 14px; border-radius: 10px; background: #ffd9d4; color: #7a1408; font-size: 15px; line-height: 1.6; }
 

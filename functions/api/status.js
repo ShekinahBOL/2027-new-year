@@ -6,7 +6,7 @@ export async function onRequestGet({ env }) {
   try {
     const s = await readSettings(env, { cacheTtl: 30 });
     return json(
-      { open: s.open, testMode: s.testMode, closedMessage: s.open ? '' : s.closedMessage },
+      { open: s.open, closedMessage: s.open ? '' : s.closedMessage },
       { headers: { 'Cache-Control': 'public, max-age=10' } }
     );
   } catch (err) {

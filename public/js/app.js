@@ -1,20 +1,20 @@
 /*
-  前台流程：讀取開關 → 首頁／尚未開放／已抽過的經文卡 → 划船 → 下網 → 經文卡
-  一台裝置第一次抽到的經文存在 localStorage，之後永遠顯示同一則（測試模式除外）。
+  前台流程：讀取開關 → 首頁／尚未開放 → 離岸划船 → 下網 → 經文卡
+  每次都重新隨機抽，結果不保存；重新整理就回到首頁。
 */
 (function () {
   'use strict';
 
-  var STORE_KEY = 'deepwater-2027:draw';
   var STATUS_TIMEOUT_MS = 4000;
   var POLL_MS = 20000;
   var DEEP_AT = 0.82;               // 進度到這裡就算抵達水深之處
+  var HORIZON = 0.36;               // 海平線在舞台高度的位置（與 ocean.js、app.css 一致）
   var SITE_TITLE = '2026-2027跨年禱告會・進到水深之處';
   var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var $ = function (id) { return document.getElementById(id); };
   var el = {
-    stage: $('stage'), ocean: $('ocean'), dawn: $('dawnFlash'), testFlag: $('testFlag'), toast: $('toast'),
+    stage: $('stage'), ocean: $('ocean'), dawn: $('dawnFlash'), toast: $('toast'),
     cover: $('screenCover'), sail: $('screenSail'), fishing: $('screenFishing'), result: $('screenResult'), closed: $('screenClosed'),
     start: $('btnStart'),
     stageLabel: $('stageLabel'), fill: $('progressFill'),
@@ -28,10 +28,9 @@
   };
 
   var state = {
-    settings: { open: true, testMode: false, closedMessage: '' },
+    settings: { open: true, closedMessage: '' },
     screen: null,
     verse: null,          // 目前顯示的經文 { id, ref, text }
-    replaying: false,     // 再看一次：航行結束後顯示同一則
     progress: 0,
     dragging: false, startY: 0, startProgress: 0, moved: 0,
     reached: false,
@@ -58,24 +57,10 @@
     return fetch('/api/status', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
       .then(function (s) {
-        return { open: s.open !== false, testMode: s.testMode === true,
-          closedMessage: typeof s.closedMessage === 'string' ? s.closedMessage : '' };
+        return { open: s.open !== false, closedMessage: typeof s.closedMessage === 'string' ? s.closedMessage : '' };
       })
-      .catch(function () { return { open: true, testMode: false, closedMessage: '' }; })
+      .catch(function () { return { open: true, closedMessage: '' }; })
       .finally(function () { clearTimeout(timer); });
-  }
-
-  function readSaved() {
-    try {
-      var v = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-      if (v && typeof v.id === 'number' && typeof v.text === 'string' && typeof v.ref === 'string') return v;
-    } catch (e) { /* 無痕或被封鎖時視為沒抽過 */ }
-    return null;
-  }
-
-  function writeSaved(v) {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify({ id: v.id, ref: v.ref, text: v.text, at: new Date().toISOString() })); }
-    catch (e) { /* 無法保存仍可顯示 */ }
   }
 
   function randomIndex(n) {
@@ -114,8 +99,6 @@
     if (name !== 'closed') stopPolling();
   }
 
-  function applyTestFlag() { el.testFlag.hidden = !state.settings.testMode; }
-
   function showClosed() {
     el.closedMessage.textContent = state.settings.closedMessage || '禱告會倒數後開放領受經文，請稍候。';
     show('closed');
@@ -126,7 +109,7 @@
     stopPolling();
     state.pollTimer = setTimeout(function () {
       fetchStatus().then(function (s) {
-        state.settings = s; applyTestFlag();
+        state.settings = s;
         if (s.open) show('cover');
         else { if (s.closedMessage) el.closedMessage.textContent = s.closedMessage; startPolling(); }
       });
@@ -175,18 +158,27 @@
     state.progress = Math.max(0, Math.min(1, val));
     Ocean.scene.progress = state.progress;
     var pct = Math.round(state.progress * 100);
-    el.boat.style.bottom = (14 + state.progress * 54) + '%';
-    el.halo.style.transform = 'translateX(-50%) scale(' + (1 + state.progress * 0.7) + ')';
+    placeBoat();
     el.fill.style.width = pct + '%';
     el.stageLabel.textContent = pct < 25 ? '淺灘・預備啟航' : pct < 55 ? '近海・憑信前行' : pct < 82 ? '深海・破浪向前' : '水深之處・預備下網';
   }
 
+  // 小船離岸：鏡頭留在岸邊，船沿著水面金光往外划，越遠越小、越靠近海平線
+  function placeBoat() {
+    var H = el.stage.clientHeight;
+    var d = 1 + state.progress * 1.9;                 // 與鏡頭的距離（1 → 2.9）
+    var waterY = H * HORIZON + H * 0.42 / d;          // 船底吃水線的位置
+    el.boat.style.top = Math.round(waterY) + 'px';
+    el.boat.style.setProperty('--boat-scale', (1 / d).toFixed(3));
+  }
+  window.addEventListener('resize', function () { if (state.screen === 'sail' || state.screen === 'fishing') placeBoat(); });
+
   var oarPhase = 0;
   function rowOars(step) {
     oarPhase += step * 0.16;
-    var deg = Math.sin(oarPhase) * 18;
-    el.oarL.setAttribute('transform', 'rotate(' + deg + ' 30 68)');
-    el.oarR.setAttribute('transform', 'rotate(' + -deg + ' 66 68)');
+    var deg = Math.sin(oarPhase) * 14;
+    el.oarL.setAttribute('transform', 'rotate(' + deg + ' 24 72)');
+    el.oarR.setAttribute('transform', 'rotate(' + -deg + ' 96 72)');
   }
 
   var glideId = 0;
@@ -202,13 +194,12 @@
     })();
   }
 
-  function openSail(replay) {
+  function openSail() {
     cancelAnimationFrame(glideId);
-    state.replaying = !!replay;
     state.reached = false; state.dragging = false;
     el.dawn.classList.remove('is-on');
     el.hint.style.opacity = '1';
-    el.hintText.textContent = '按住小船往上划（或點一下水深之處）';
+    el.hintText.textContent = '按住往前划，或點一下海面';
     el.fishingText.textContent = '在水深之處下網⋯';
     el.fishingText.style.opacity = '1';
     Ocean.resetFish();
@@ -224,15 +215,11 @@
     setProgress(1);
     el.hint.style.opacity = '0';
 
-    // 抵達水深之處的那一刻抽出經文（再看一次則沿用同一則），並立刻存起來
-    var pick = state.replaying && state.verse && !state.settings.testMode
-      ? Promise.resolve(state.verse)
-      : loadVerses().then(function (list) {
-          var p = list[randomIndex(list.length)];
-          var v = { id: p.id, ref: p.ref, text: p.text };
-          if (!state.settings.testMode) writeSaved(v);
-          return v;
-        });
+    // 抵達水深之處的那一刻抽出經文；每次都重新抽，不保存
+    var pick = loadVerses().then(function (list) {
+      var p = list[randomIndex(list.length)];
+      return { id: p.id, ref: p.ref, text: p.text };
+    });
 
     pick.then(function (v) {
       loadVerseFont(v.id);
@@ -278,7 +265,7 @@
     el.oarL.removeAttribute('transform'); el.oarR.removeAttribute('transform');
     if (state.reached) return;
     if (state.moved < 8) glide();                     // 只是點一下：自動划過去
-    else if (state.progress > 0.1) el.hintText.textContent = '繼續往上划，就快到水深之處了';
+    else if (state.progress > 0.1) el.hintText.textContent = '繼續往前划，就快到水深之處了';
   }
 
   [el.surface, el.boat].forEach(function (t) {
@@ -423,7 +410,7 @@
   var inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent);
   var inLine = /Line\//i.test(navigator.userAgent);
 
-  // 從 LINE 跳到外部瀏覽器時帶上這一則經文，外部瀏覽器沿用同一則，不會變成重抽
+  // 從 LINE 跳到外部瀏覽器時帶上這一則經文，外部瀏覽器直接顯示同一則，方便下載圖卡
   function externalUrl() {
     return location.origin + '/?openExternalBrowser=1&v=' + state.verse.id;
   }
@@ -530,39 +517,30 @@
 
     fetchStatus().then(function (s) {
       state.settings = s;
-      applyTestFlag();
-      var saved = s.testMode ? null : readSaved();
       var params = new URLSearchParams(location.search);
       var passed = parseInt(params.get('v'), 10);
       if (params.has('v') || params.has('openExternalBrowser')) history.replaceState(null, '', '/');
-      if (!saved && !s.testMode && passed > 0) {
-        // 從 LINE 帶過來的經文：這個瀏覽器還沒抽過，就沿用同一則
-        loadVerses().then(function (list) {
-          var hit = list.filter(function (x) { return x.id === passed; })[0];
-          if (hit) {
-            var v = { id: hit.id, ref: hit.ref, text: hit.text };
-            writeSaved(v);
-            loadVerseFont(v.id).then(function () { showResult(v, true); });
-          } else if (!s.open) { showClosed(); }
-          else { show('cover'); }
-        }).catch(function () { show('cover'); });
-        return;
-      }
-      if (saved) {
-        // 等經文字型（最多 1.2 秒）再展開，避免字型替換時跳動
-        var ready = loadVerseFont(saved.id);
-        Promise.race([ready, new Promise(function (r) { setTimeout(r, 1200); })]).then(function () { showResult(saved, true); });
-        ready.then(function () { setTimeout(wallpaperBlob, 600); });
-      } else if (!s.open) {
-        showClosed();
-      } else {
+      var openCover = function () {
+        if (!s.open) { showClosed(); return; }
         if (!REDUCED) el.cover.classList.add('is-entering');
         show('cover');
+      };
+      if (passed > 0) {
+        // 從 LINE 帶過來的經文：直接顯示同一則，讓使用者在外部瀏覽器下載圖卡
+        loadVerses().then(function (list) {
+          var hit = list.filter(function (x) { return x.id === passed; })[0];
+          if (!hit) { openCover(); return; }
+          var v = { id: hit.id, ref: hit.ref, text: hit.text };
+          var ready = loadVerseFont(v.id);
+          Promise.race([ready, new Promise(function (r) { setTimeout(r, 1200); })]).then(function () { showResult(v, true); });
+        }).catch(openCover);
+        return;
       }
+      openCover();
     });
 
-    el.start.addEventListener('click', function () { openSail(false); });
-    el.replay.addEventListener('click', function () { openSail(true); });
+    el.start.addEventListener('click', openSail);
+    el.replay.addEventListener('click', openSail);
     el.save.addEventListener('click', onSave);
     el.copy.addEventListener('click', onCopy);
     el.share.addEventListener('click', onShare);

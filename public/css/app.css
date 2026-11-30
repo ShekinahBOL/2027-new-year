@@ -43,7 +43,7 @@ img { display: block; max-width: 100%; }
 
 .dawn-flash {
   position: absolute; inset: 0; z-index: 40; pointer-events: none;
-  background: radial-gradient(circle at 50% 40%, #fffdf7 0%, rgba(255, 244, 200, .95) 28%, rgba(244, 208, 63, .6) 55%, rgba(244, 208, 63, 0) 88%);
+  background: radial-gradient(circle at 50% 36%, #fffdf7 0%, rgba(255, 244, 200, .95) 28%, rgba(244, 208, 63, .6) 55%, rgba(244, 208, 63, 0) 88%);
   mix-blend-mode: screen;
   opacity: 0; transition: opacity .45s cubic-bezier(.4, 0, .2, 1);
 }
@@ -164,39 +164,37 @@ img { display: block; max-width: 100%; }
 .progress-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, rgba(244, 208, 63, .55) 0%, var(--gold) 100%); transition: width .08s linear; }
 
 .deep-target {
-  position: absolute; top: 17%; left: 50%; transform: translateX(-50%);
-  width: 150px; height: 150px; border-radius: 50%;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: absolute; top: calc(36% - 58px); left: 50%; transform: translateX(-50%);
+  min-width: 150px; min-height: 52px; padding: 0 18px; border-radius: 999px;
+  display: grid; place-items: center;
   background: none; z-index: 22;
 }
-.target-ring { position: absolute; inset: 6px; border-radius: 50%; border: 1.5px dashed rgba(244, 208, 63, .5); animation: spin-slow 20s linear infinite; }
-.target-core {
-  width: 66px; height: 66px; border-radius: 50%;
-  display: grid; place-items: center;
-  background: radial-gradient(circle, rgba(244, 208, 63, .35) 0%, rgba(244, 208, 63, .03) 72%);
-  border: 1px solid rgba(244, 208, 63, .45);
-  animation: pulse-ring 2.4s ease-in-out infinite;
+.target-label {
+  font-family: var(--font-serif); font-weight: 600; font-size: var(--fs-label); letter-spacing: .3em; padding-left: .3em;
+  color: var(--gold-light);
+  text-shadow: 0 0 18px rgba(244, 208, 63, .55), 0 2px 8px rgba(3, 17, 34, .9);
 }
-.target-label { margin-top: 8px; font-family: var(--font-serif); font-weight: 600; font-size: var(--fs-caption); letter-spacing: .16em; color: var(--gold-light); text-shadow: 0 2px 8px rgba(0, 0, 0, .85); }
 
 .drag-surface { position: absolute; inset: 0; z-index: 18; touch-action: none; cursor: grab; }
+#screenSail, .boat { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 .boat {
-  position: absolute; left: 50%; bottom: 14%;
-  width: 112px; height: 148px;
-  transform: translateX(-50%);
-  display: grid; place-items: center;
+  /* top 是船底吃水線，由 app.js 依航行進度設定；越遠越小（--boat-scale） */
+  position: absolute; left: 50%; top: 78%;
+  width: 120px; height: 112px;
+  transform: translate(-50%, -96%) scale(var(--boat-scale, 1));
+  transform-origin: 50% 96%;
   z-index: 25; touch-action: none; cursor: grab;
-  opacity: 0; translate: 0 48px;
+  opacity: 0; translate: 0 24px;
   transition: opacity .35s ease, translate .8s cubic-bezier(.16, 1, .3, 1);
 }
 .boat:not(.is-visible) { pointer-events: none; }
 .boat.is-visible { opacity: 1; translate: 0 0; transition-delay: .14s; }
 .boat.is-fading { opacity: 0; transition-duration: .5s; }
-.boat-bob { position: relative; animation: boat-bob 2.6s ease-in-out infinite; }
+.boat-bob { position: relative; transform-origin: 50% 96%; animation: boat-bob 3.4s ease-in-out infinite; }
 .lantern-halo {
-  position: absolute; top: 26px; left: 50%; transform: translateX(-50%);
-  width: 74px; height: 74px; border-radius: 50%;
+  position: absolute; top: 35px; left: 77px; transform: translate(-50%, -50%);
+  width: 70px; height: 70px; border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 226, 110, .72) 0%, rgba(244, 208, 63, 0) 72%);
   pointer-events: none;
 }
@@ -207,7 +205,6 @@ img { display: block; max-width: 100%; }
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   pointer-events: none; transition: opacity .25s;
 }
-.chevrons { display: flex; flex-direction: column; align-items: center; line-height: .55; color: var(--gold); animation: arrow-rise 1.5s infinite; }
 .hint-pill {
   padding: 9px 18px; border-radius: 999px;
   font-size: var(--fs-body); font-weight: 500; letter-spacing: .06em; text-align: center;
@@ -340,17 +337,6 @@ img { display: block; max-width: 100%; }
 .closed-message { font-size: var(--fs-quote); text-wrap: balance; line-height: 1.7; color: var(--cream); white-space: pre-line; }
 .closed-note { margin-top: 10px; font-size: var(--fs-caption); color: var(--cream-muted); }
 
-/* ───────── 測試模式 ───────── */
-.test-flag {
-  position: absolute; z-index: 60;
-  top: max(env(safe-area-inset-top), 6px); left: 50%; transform: translateX(-50%);
-  padding: 4px 10px; border-radius: 6px;
-  font-size: var(--fs-caption); font-weight: 700; letter-spacing: .02em; white-space: nowrap;
-  background: #ffd9d4; color: #7a1408;
-}
-.test-flag:not([hidden]) ~ .screen .cover-top { margin-top: 30px; }
-.test-flag:not([hidden]) ~ .screen-result { padding-top: 40px; }
-
 /* ───────── 提示與彈窗 ───────── */
 .toast {
   position: absolute; top: 22px; left: 50%; z-index: 100;
@@ -394,10 +380,7 @@ img { display: block; max-width: 100%; }
 
 /* ───────── 動畫 ───────── */
 @keyframes bob-slow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-@keyframes boat-bob { 0%, 100% { transform: rotate(-1.8deg) translateY(0); } 50% { transform: rotate(1.8deg) translateY(-4px); } }
-@keyframes arrow-rise { 0% { transform: translateY(6px); opacity: .3; } 50% { transform: translateY(-4px); opacity: 1; } 100% { transform: translateY(-10px); opacity: .2; } }
-@keyframes spin-slow { to { transform: rotate(360deg); } }
-@keyframes pulse-ring { 0%, 100% { transform: scale(.95); opacity: .85; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes boat-bob { 0%, 100% { transform: rotate(-1.6deg) translateY(0); } 50% { transform: rotate(1.6deg) translateY(2px); } }
 @keyframes card-open {
   from { opacity: .4; clip-path: circle(0 at var(--rise-x, 50%) var(--rise-y, 0%)); transform: translateY(14px); }
   to { opacity: 1; clip-path: circle(125% at var(--rise-x, 50%) var(--rise-y, 0%)); transform: none; }
@@ -418,7 +401,7 @@ img { display: block; max-width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .anchor-emblem, .boat-bob, .chevrons, .target-ring, .target-core { animation: none; }
+  .anchor-emblem, .boat-bob { animation: none; }
   .boat { translate: 0 0; }
   .screen.is-entering .cover-top, .screen.is-entering .cover-center > *, .screen.is-entering .cover-bottom { animation: none; }
   /* 減少動態：只保留淡入，不移動、不模糊、不展開 */

@@ -15,15 +15,11 @@ export async function onRequestPut({ request, env, data }) {
   }
 
   const current = await readSettings(env);
-  const next = { ...current };
+  const { testMode, ...next } = current; // 舊版的測試模式欄位已移除
 
   if ('open' in body) {
     if (typeof body.open !== 'boolean') return json({ error: 'open 必須是 true 或 false' }, { status: 400 });
     next.open = body.open;
-  }
-  if ('testMode' in body) {
-    if (typeof body.testMode !== 'boolean') return json({ error: 'testMode 必須是 true 或 false' }, { status: 400 });
-    next.testMode = body.testMode;
   }
   if ('closedMessage' in body) {
     if (typeof body.closedMessage !== 'string') return json({ error: '關閉文字格式錯誤' }, { status: 400 });

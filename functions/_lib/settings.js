@@ -1,7 +1,6 @@
 // 前台開關設定：存在 KV 的 "settings" 這個 key
 export const DEFAULT_SETTINGS = {
   open: false,
-  testMode: false,
   closedMessage: '禱告會倒數後開放領受經文，請稍候。',
   updatedAt: null,
   updatedBy: null

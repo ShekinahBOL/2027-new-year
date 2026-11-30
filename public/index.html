@@ -23,7 +23,6 @@
     <main class="phone-stage" id="stage">
       <canvas id="ocean" class="ocean" aria-hidden="true"></canvas>
       <div class="dawn-flash" id="dawnFlash" aria-hidden="true"></div>
-      <span class="test-flag" id="testFlag" hidden>測試模式：每次重新抽，結果不保存</span>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
       <!-- 第一幕：首頁 -->
@@ -75,21 +74,13 @@
         </div>
 
         <button class="deep-target" id="deepTarget" type="button" aria-label="點一下，自動划到水深之處">
-          <span class="target-ring" aria-hidden="true"></span>
-          <span class="target-core" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F4D03F" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>
-          </span>
           <span class="target-label">水深之處</span>
         </button>
 
         <div class="drag-surface" id="dragSurface"></div>
 
         <div class="sail-hint" id="sailHint">
-          <div class="chevrons" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>
-          </div>
-          <p class="hint-pill" id="hintText">按住小船往上划（或點一下水深之處）</p>
+          <p class="hint-pill" id="hintText">按住往前划，或點一下海面</p>
         </div>
       </section>
 
@@ -97,30 +88,30 @@
       <div class="boat" id="boat" aria-hidden="true">
         <div class="boat-bob">
           <div class="lantern-halo" id="lanternHalo"></div>
-          <svg width="96" height="136" viewBox="0 0 96 136" fill="none">
-            <g id="oarLeft">
-              <line x1="30" y1="68" x2="6" y2="82" stroke="#D4AC0D" stroke-width="3" stroke-linecap="round"/>
-              <ellipse cx="6" cy="82" rx="5" ry="2.5" transform="rotate(-30 6 82)" fill="#F4D03F"/>
-            </g>
-            <g id="oarRight">
-              <line x1="66" y1="68" x2="90" y2="82" stroke="#D4AC0D" stroke-width="3" stroke-linecap="round"/>
-              <ellipse cx="90" cy="82" rx="5" ry="2.5" transform="rotate(30 90 82)" fill="#F4D03F"/>
-            </g>
-            <path d="M48 12C64 32 70 64 66 106C65 114 58 120 48 120C38 120 31 114 30 106C26 64 32 32 48 12Z" fill="rgba(0,0,0,0.45)" transform="translate(0, 4)"/>
-            <path d="M48 10C64 30 70 62 66 104C65 112 58 118 48 118C38 118 31 112 30 104C26 62 32 30 48 10Z" fill="url(#woodHull)" stroke="#F4D03F" stroke-width="2"/>
-            <path d="M48 19C60 35 64 63 61 100C60 106 55 110 48 110C41 110 36 106 35 100C32 63 36 35 48 19Z" fill="#3E2212"/>
-            <rect x="35" y="46" width="26" height="6" rx="2" fill="#8C5327"/>
-            <rect x="33" y="68" width="30" height="7" rx="2" fill="#9E5E2D"/>
-            <rect x="35" y="90" width="26" height="6" rx="2" fill="#8C5327"/>
-            <circle cx="48" cy="31" r="7" fill="rgba(244, 208, 63, 0.35)"/>
-            <circle cx="48" cy="31" r="4" fill="#FFFDF7" stroke="#F4D03F" stroke-width="1.5"/>
+          <svg width="120" height="112" viewBox="0 0 120 112" fill="none">
             <defs>
-              <linearGradient id="woodHull" x1="48" y1="10" x2="48" y2="118" gradientUnits="userSpaceOnUse">
+              <linearGradient id="woodHull" x1="60" y1="66" x2="60" y2="104" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stop-color="#A05A2C"/>
-                <stop offset="50%" stop-color="#783F1D"/>
-                <stop offset="100%" stop-color="#522911"/>
+                <stop offset="55%" stop-color="#783F1D"/>
+                <stop offset="100%" stop-color="#4A240F"/>
               </linearGradient>
             </defs>
+            <!-- 從船尾看過去的小船：寬而低地浮在水面上 -->
+            <g id="oarLeft">
+              <line x1="24" y1="72" x2="3" y2="98" stroke="#D4AC0D" stroke-width="3" stroke-linecap="round"/>
+              <ellipse cx="4" cy="98" rx="6" ry="2.4" fill="#F4D03F"/>
+            </g>
+            <g id="oarRight">
+              <line x1="96" y1="72" x2="117" y2="98" stroke="#D4AC0D" stroke-width="3" stroke-linecap="round"/>
+              <ellipse cx="116" cy="98" rx="6" ry="2.4" fill="#F4D03F"/>
+            </g>
+            <path d="M84 70V28" stroke="#C99E10" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M84 28h-7" stroke="#C99E10" stroke-width="2" stroke-linecap="round"/>
+            <rect x="73" y="30" width="8" height="10" rx="2" fill="#FFFDF7" stroke="#F4D03F" stroke-width="1.4"/>
+            <path d="M16 68Q60 60 104 68L96 98Q60 106 24 98Z" fill="url(#woodHull)" stroke="#F4D03F" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M19 68.5Q60 57 101 68.5Q60 75 19 68.5Z" fill="#2E180B"/>
+            <path d="M36 66.5Q60 63 84 66.5" stroke="#9E5E2D" stroke-width="3" stroke-linecap="round"/>
+            <path d="M22 84Q60 90 98 84" stroke="rgba(244,208,63,.35)" stroke-width="1"/>
           </svg>
         </div>
       </div>
@@ -167,7 +158,7 @@
           </div>
           <button class="btn-replay" id="btnReplay" type="button">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-            再看一次航行
+            再抽一次
           </button>
         </div>
       </section>

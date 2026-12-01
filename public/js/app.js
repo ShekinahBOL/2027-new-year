@@ -19,7 +19,7 @@
     start: $('btnStart'),
     stageLabel: $('stageLabel'), fill: $('progressFill'),
     target: $('deepTarget'), surface: $('dragSurface'), boat: $('boat'), halo: $('lanternHalo'),
-    oarL: $('oarLeft'), oarR: $('oarRight'), hint: $('sailHint'), hintText: $('hintText'),
+    oarL: $('oarLeft'), hint: $('sailHint'), hintText: $('hintText'),
     fishingText: $('fishingText'),
     verseText: $('verseText'), verseRef: $('verseRef'),
     save: $('btnSave'), share: $('btnShare'), copy: $('btnCopy'), replay: $('btnReplay'),
@@ -165,44 +165,54 @@
 
   // 小船離岸：鏡頭留在岸邊，船沿著水面金光往外划，越遠越小、越靠近海平線
   // 吃水線在畫面上的位置用緩入緩出移動（起步不會猛衝），大小跟著與海平線的距離縮放
+  function boatTop(p) {
+    var H = el.stage.clientHeight, e = p * p * (3 - 2 * p);
+    return H * HORIZON + H * (0.42 - 0.275 * e);      // 吃水線的位置
+  }
+  // boatTop 的反函數：吃水線在 top 時是多少進度
+  function progressAtTop(top) {
+    var H = el.stage.clientHeight;
+    var e = Math.max(0, Math.min(1, (0.42 - (top - H * HORIZON) / H) / 0.275));
+    return 0.5 - Math.sin(Math.asin(1 - 2 * e) / 3);
+  }
   function placeBoat() {
-    var H = el.stage.clientHeight, p = state.progress;
-    var e = p * p * (3 - 2 * p);
-    var below = H * (0.42 - 0.275 * e);               // 吃水線在海平線下方多遠
-    el.boat.style.top = Math.round(H * HORIZON + below) + 'px';
-    el.boat.style.setProperty('--boat-scale', (below / (H * 0.42)).toFixed(3));
+    var H = el.stage.clientHeight, top = boatTop(state.progress);
+    el.boat.style.top = Math.round(top) + 'px';
+    el.boat.style.setProperty('--boat-scale', ((top - H * HORIZON) / (H * 0.42)).toFixed(3));
   }
   window.addEventListener('resize', function () { if (state.screen === 'sail' || state.screen === 'fishing') placeBoat(); });
 
   /*
-    划船的節奏：不管是點一下自動划，還是手指拖，小船都用同一個「一槳一槳」的速度前進。
-    每一槳約 1.6 秒：槳入水時往前推，收槳時慢慢滑行。手指拖得再快，船也不會超過這個速度。
-    自動划到水深之處約 3 秒。
+    划船：
+    - 手指拖：小船跟著手指走（手指往上移多少，船在畫面上就往前移多少），放開就停在那裡。
+    - 點一下：一槳一槳自動划過去，每槳約 1.1 秒（入水推進、收槳滑行），約 2.2 秒抵達。
   */
-  var STROKE_SEC = 1.6;
-  var MAX_SPEED = REDUCED ? 0.6 : 0.55;               // 每秒最多前進的進度
+  var STROKE_SEC = 1.1;
+  var MAX_SPEED = REDUCED ? 0.9 : 0.75;               // 每秒最多前進的進度
   var row = { id: 0, auto: false, target: 0, phase: 0, last: 0 };
 
-  function setOars(deg) {
-    el.oarL.setAttribute('transform', 'rotate(' + deg + ' 24 72)');
-    el.oarR.setAttribute('transform', 'rotate(' + -deg + ' 96 72)');
-  }
+  function setOars(deg) { el.oarL.setAttribute('transform', 'rotate(' + deg + ' 36 101)'); }
+  function restOars() { el.oarL.removeAttribute('transform'); }
 
   function rowLoop(ts) {
     if (state.reached || state.screen !== 'sail') { row.id = 0; return; }
     var dt = row.last ? Math.min((ts - row.last) / 1000, 0.05) : 0;
     row.last = ts;
-    var goal = row.auto ? 1 : row.target;
-    if (goal > state.progress + 0.001) {
+    if (row.auto) {
       row.phase += dt * 6.283 / STROKE_SEC;
       var push = 0.25 + 0.75 * Math.max(0, Math.sin(row.phase));   // 入水推進、收槳滑行
-      setProgress(Math.min(goal, state.progress + MAX_SPEED * push * dt));
-      setOars(Math.sin(row.phase) * 16);
-      if (state.progress >= DEEP_AT) { reachDeep(); row.id = 0; return; }
-    } else if (!state.dragging) {
-      el.oarL.removeAttribute('transform'); el.oarR.removeAttribute('transform');
-      row.id = 0; return;
+      setProgress(state.progress + MAX_SPEED * push * dt);
+      setOars(Math.sin(row.phase) * 18);
+    } else {
+      // 跟手：很快地貼上手指的位置（只做一點平滑，避免抖動）
+      var gap = row.target - state.progress;
+      if (Math.abs(gap) > 0.0005) {
+        setProgress(state.progress + gap * Math.min(1, dt * 18));
+        row.phase += Math.abs(gap) * 9;
+        setOars(Math.sin(row.phase) * 18);
+      } else if (!state.dragging) { restOars(); row.id = 0; return; }
     }
+    if (state.progress >= DEEP_AT) { reachDeep(); row.id = 0; return; }
     row.id = requestAnimationFrame(rowLoop);
   }
   function startRowing() {
@@ -247,7 +257,7 @@
     pick.then(function (v) {
       loadVerseFont(v.id);
       show('fishing');
-      var texts = [[0.75, '恩典豐盛！魚群正游入網中⋯'], [1.55, '領受神為你預備的新年祝福']];
+      var texts = [[0.45, '恩典豐盛！魚群正游入網中⋯'], [1.05, '領受神為你預備的新年祝福']];
       texts.forEach(function (pair) { setTimeout(function () { if (state.screen === 'fishing') swapCaption(pair[1]); }, pair[0] * 1000); });
       Ocean.startFishing({
         onFlash: function () { el.dawn.classList.add('is-on'); },
@@ -269,18 +279,19 @@
 
   function dragBegin(y) {
     if (state.screen !== 'sail' || state.reached) return;
+    row.auto = false;
     state.dragging = true; Ocean.scene.dragging = true;
-    state.startY = y; state.startProgress = Math.max(state.progress, row.target); state.moved = 0;
-    row.target = state.startProgress;
+    state.startY = y; state.startProgress = state.progress; state.moved = 0;
+    state.startTop = boatTop(state.progress);
+    row.target = state.progress;
   }
   function dragMove(y) {
     if (!state.dragging || state.reached) return;
     var dy = state.startY - y;
     state.moved = Math.max(state.moved, Math.abs(dy));
-    var span = Math.max(el.stage.clientHeight * 0.55, 260);
-    // 手指只決定「要划到哪」，小船照划槳的節奏慢慢跟上
-    row.target = Math.max(row.target, Math.min(1, state.startProgress + dy / span));
-    if (row.target > state.progress) startRowing();
+    // 小船跟著手指：手指往上移多少，吃水線就往海平線移多少
+    row.target = progressAtTop(state.startTop - dy);
+    startRowing();
   }
   function dragEnd() {
     if (!state.dragging) return;

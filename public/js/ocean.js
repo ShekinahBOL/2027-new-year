@@ -139,7 +139,7 @@
   // 船底吃水線的中心與縮放比例
   function boatAnchor() {
     var br = scene.boatEl.getBoundingClientRect(), sr = stage.getBoundingClientRect();
-    return { x: br.left - sr.left + br.width / 2, y: br.top - sr.top + br.height * 0.9, s: Math.max(br.width / 120, 0.2) };
+    return { x: br.left - sr.left + br.width / 2, y: br.top - sr.top + br.height * 0.85, s: Math.max(br.width / 140, 0.2) };
   }
 
   // 海上的透視：z 由 0（海平線）到 1（腳邊），回傳畫面上的 y
@@ -297,26 +297,26 @@
       var alpha = scene.screen === 'fishing' ? 0.95 : Math.min((scene.progress - 0.3) / 0.5, 0.8);
       fish.forEach(function (f) {
         f.wobble += 0.08;
-        if (scene.screen === 'fishing' && t > 0.7) { f.dist = Math.max(16, f.dist - 90 * dt); f.angle += f.speed * 2.4; }
+        if (scene.screen === 'fishing' && t > 0.45) { f.dist = Math.max(16, f.dist - 150 * dt); f.angle += f.speed * 2.4; }
         else f.angle += f.speed;
         var fx = bc.x + Math.cos(f.angle) * f.dist * bc.s * 1.6;
         var fy = bc.y + 6 * bc.s + Math.sin(f.angle) * f.dist * bc.s * 0.42;
-        var fade = scene.screen === 'fishing' && t > 1.6 ? Math.max(0, 1 - (t - 1.6) / 0.3) : 1;
+        var fade = scene.screen === 'fishing' && t > 1.1 ? Math.max(0, 1 - (t - 1.1) / 0.25) : 1;
         var dir = Math.atan2(Math.cos(f.angle) * 0.42, -Math.sin(f.angle) * 1.6);
         glowFish(fx, fy, dir + Math.sin(f.wobble) * 0.2, f.size * (0.55 + bc.s * 0.7), alpha * fade * 0.9);
       });
     }
 
-    // 下網（約 2.4 秒）：撒網 → 魚入網 → 收網 → 大魚躍出水面 → 金光
+    // 下網（約 1.6 秒）：撒網 → 魚入網 → 收網 → 一條魚躍出水面 → 金光
     if (scene.screen === 'fishing') {
       var ft = scene.fishingT = scene.fishingT + dt;
       var R = Math.min(W * 0.4, 150), netR;
-      if (ft < 0.7) netR = R * (1 - Math.pow(1 - ft / 0.7, 3));
-      else if (ft < 1.5) netR = R + Math.sin(ft * 10) * 3;
-      else netR = Math.max(16, R - (ft - 1.5) * 220);
-      if (!reduced && ft < 1.1) {
+      if (ft < 0.45) netR = R * (1 - Math.pow(1 - ft / 0.45, 3));
+      else if (ft < 1.0) netR = R + Math.sin(ft * 12) * 3;
+      else netR = Math.max(16, R - (ft - 1.0) * 320);
+      if (!reduced && ft < 0.8) {
         for (var rp = 0; rp < 2; rp++) {
-          var rt = (ft - rp * 0.22) / 0.85;
+          var rt = (ft - rp * 0.16) / 0.6;
           if (rt <= 0 || rt >= 1) continue;
           var rr = 40 + rt * W * 0.5;
           ctx.strokeStyle = 'rgba(252,243,207,' + (0.7 * (1 - rt)) + ')';
@@ -324,18 +324,18 @@
           ctx.beginPath(); ctx.ellipse(bc.x, bc.y, rr, rr * 0.22, 0, 0, 6.283); ctx.stroke();
         }
       }
-      drawNet(bc.x, bc.y + 4, netR, ft < 1.9 ? 1 : Math.max(0, 1 - (ft - 1.9) / 0.3), ft * 0.3);
-      if (ft > 0.7 && ft < 1.5 && Math.random() < 0.5) spark(bc.x, bc.y, 1);
-      if (ft >= 1.5) {
-        var leap = Math.min((ft - 1.5) / 0.6, 1);
+      drawNet(bc.x, bc.y + 4, netR, ft < 1.3 ? 1 : Math.max(0, 1 - (ft - 1.3) / 0.25), ft * 0.3);
+      if (ft > 0.45 && ft < 1.0 && Math.random() < 0.5) spark(bc.x, bc.y, 1);
+      if (ft >= 1.0) {
+        var leap = Math.min((ft - 1.0) / 0.45, 1);
         var hop = 26 + bc.s * 30, span = 90 * (0.6 + bc.s);
         var lx = bc.x + span * (leap - 0.5) + 30, ly = bc.y + 6 - Math.sin(leap * Math.PI) * hop;
         var ang = Math.atan2(-Math.cos(leap * Math.PI) * Math.PI * hop, span);
         glowFish(lx, ly, ang, 11 + Math.sin(leap * Math.PI) * 4, 1);
         if (leap > 0.85 && leap < 1) spark(lx, bc.y, 2);
       }
-      if (ft >= 1.95 && !flashed) { flashed = true; if (callbacks.onFlash) callbacks.onFlash(); }
-      if (ft >= 2.3 && !revealed) { revealed = true; if (callbacks.onReveal) callbacks.onReveal(); }
+      if (ft >= 1.3 && !flashed) { flashed = true; if (callbacks.onFlash) callbacks.onFlash(); }
+      if (ft >= 1.6 && !revealed) { revealed = true; if (callbacks.onReveal) callbacks.onReveal(); }
     }
 
     for (var s = sparks.length - 1; s >= 0; s--) {

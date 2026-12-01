@@ -310,15 +310,16 @@
     // 下網（約 1.6 秒）：撒網 → 魚入網 → 收網 → 一條魚躍出水面 → 金光
     if (scene.screen === 'fishing') {
       var ft = scene.fishingT = scene.fishingT + dt;
-      var R = Math.min(W * 0.4, 150), netR;
+      var near = 0.45 + 0.55 * bc.s;                 // 船越遠，網和漣漪越小
+      var R = Math.min(W * 0.4, 150) * near, netR;
       if (ft < 0.45) netR = R * (1 - Math.pow(1 - ft / 0.45, 3));
       else if (ft < 1.0) netR = R + Math.sin(ft * 12) * 3;
-      else netR = Math.max(16, R - (ft - 1.0) * 320);
+      else netR = Math.max(10, R - (ft - 1.0) * 320 * near);
       if (!reduced && ft < 0.8) {
         for (var rp = 0; rp < 2; rp++) {
           var rt = (ft - rp * 0.16) / 0.6;
           if (rt <= 0 || rt >= 1) continue;
-          var rr = 40 + rt * W * 0.5;
+          var rr = (40 + rt * W * 0.5) * near;
           ctx.strokeStyle = 'rgba(252,243,207,' + (0.7 * (1 - rt)) + ')';
           ctx.lineWidth = 2 * (1 - rt) + 0.6;
           ctx.beginPath(); ctx.ellipse(bc.x, bc.y, rr, rr * 0.22, 0, 0, 6.283); ctx.stroke();

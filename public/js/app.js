@@ -7,7 +7,7 @@
 
   var STATUS_TIMEOUT_MS = 4000;
   var POLL_MS = 20000;
-  var DEEP_AT = 0.82;               // 進度到這裡就算抵達水深之處
+  var DEEP_AT = 0.97;               // 進度到這裡就算抵達水深之處（幾乎划到海平線）
   var HORIZON = 0.36;               // 海平線在舞台高度的位置（與 ocean.js、app.css 一致）
   var SITE_TITLE = '2026-2027跨年禱告會・進到水深之處';
   var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -167,18 +167,19 @@
   // 吃水線在畫面上的位置用緩入緩出移動（起步不會猛衝），大小跟著與海平線的距離縮放
   function boatTop(p) {
     var H = el.stage.clientHeight, e = p * p * (3 - 2 * p);
-    return H * HORIZON + H * (0.42 - 0.275 * e);      // 吃水線的位置
+    return H * HORIZON + H * (0.42 - 0.36 * e);       // 吃水線的位置：從海平線下 42% 一路划到 6%
   }
   // boatTop 的反函數：吃水線在 top 時是多少進度
   function progressAtTop(top) {
     var H = el.stage.clientHeight;
-    var e = Math.max(0, Math.min(1, (0.42 - (top - H * HORIZON) / H) / 0.275));
+    var e = Math.max(0, Math.min(1, (0.42 - (top - H * HORIZON) / H) / 0.36));
     return 0.5 - Math.sin(Math.asin(1 - 2 * e) / 3);
   }
   function placeBoat() {
     var H = el.stage.clientHeight, top = boatTop(state.progress);
     el.boat.style.top = Math.round(top) + 'px';
-    el.boat.style.setProperty('--boat-scale', ((top - H * HORIZON) / (H * 0.42)).toFixed(3));
+    // 越遠越小，但到了海平線附近還保留約三分之一大，看得出是一艘船
+    el.boat.style.setProperty('--boat-scale', (0.22 + 0.78 * (top - H * HORIZON) / (H * 0.42)).toFixed(3));
   }
   window.addEventListener('resize', function () { if (state.screen === 'sail' || state.screen === 'fishing') placeBoat(); });
 
@@ -188,7 +189,7 @@
     - 點一下：一槳一槳自動划過去，每槳約 1.1 秒（入水推進、收槳滑行），約 2.2 秒抵達。
   */
   var STROKE_SEC = 1.1;
-  var MAX_SPEED = REDUCED ? 0.9 : 0.75;               // 每秒最多前進的進度
+  var MAX_SPEED = REDUCED ? 1.1 : 0.89;               // 每秒最多前進的進度
   var row = { id: 0, auto: false, target: 0, phase: 0, last: 0 };
 
   function setOars(deg) { el.oarL.setAttribute('transform', 'rotate(' + deg + ' 36 101)'); }
